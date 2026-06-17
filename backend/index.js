@@ -5,9 +5,11 @@ const fs = require('fs');
 const connectToDb = require('./db');
 const casosRouter = require('./routes/casos');
 const usersRouter = require('./routes/users');
+const seguimientosRouter = require('./routes/seguimientos');
+const notificacionesRouter = require('./routes/notificaciones');
 
 const app = express();
-const PORT = 3001;
+const PORT = 3002;
 
 app.use(cors());
 app.use(express.json());
@@ -33,6 +35,8 @@ app.get('/api/test-db', async (req, res) => {
 // Conecta el router de casos
 app.use('/api/casos', casosRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/seguimientos', seguimientosRouter);
+app.use('/api/notificaciones', notificacionesRouter);
 
 // Servir carpeta de recursos
 const carpetaRecursos = path.join('C:/Repositorios/sigevit/Formularios y Recursos');

@@ -23,15 +23,6 @@
                 ¿Olvidaste tu contraseña?
               </v-btn>
             </v-card-actions>
-
-            <v-divider class="my-4"></v-divider>
-
-            <v-card-actions class="justify-center">
-              <span>¿No tienes cuenta?</span>
-              <v-btn text color="primary" @click="register">
-                Registrarse
-              </v-btn>
-            </v-card-actions>
           </v-card>
         </v-form>
       </v-col>
@@ -48,9 +39,12 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useUserStore } from '../stores/userStore.js';
 import axios from 'axios'
 
 const router = useRouter();
+const userStore = useUserStore();
+
 const email = ref('');
 const password = ref('');
 const valid = ref(false);
@@ -67,18 +61,38 @@ const login = async () => {
     return;
   }
 
-  const { data } = await axios.post('http://localhost:3001/api/users/login', {
-    correo: email.value,
-    password: password.value
-  })
-  console.log('data', data);
-  // // Simulación de login
-  // localStorage.setItem('token', 'fake-token');
-  // router.push({ name: 'Home' });
+  try {
+    const { data } = await axios.post('http://localhost:3002/api/users/login', {
+      correo: email.value,
+      password: password.value
+    })
+
+    if (!data) {
+      snackbar.value = true;
+      return;
+    }
+    // console.log(data);
+    userStore.setUser(data);
+    // // Simulación de login 
+    router.push({ name: 'Home' });
+
+  } catch (error) {
+    snackbar.value = true;
+  }
 };
 
-const forgotPassword = () => {
-  alert('Funcionalidad de recuperar contraseña');
+const forgotPassword = async () => {
+  if (!email.value) {
+    alert('Por favor ingresa tu correo para recuperar la contraseña.');
+    return;
+  }
+
+  const { data } = await axios.post('http://localhost:3002/api/notificaciones', {
+    mensaje: 'El usuario ' + email.value + ' ha solicitado recuperar su contraseña.',
+    tipo: "Administrador",
+    // userId: email.value
+  })
+  alert('Si el correo existe en el sistema, recibirás un email con instrucciones para recuperar tu contraseña.');
 };
 
 const register = () => {

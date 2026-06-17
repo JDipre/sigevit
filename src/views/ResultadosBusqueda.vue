@@ -12,11 +12,7 @@
     </v-card>
 
     <v-list v-else class="bg-white elevation-1 rounded-lg">
-      <v-list-item
-        v-for="(item, i) in resultados"
-        :key="i"
-        class="border-b"
-      >
+      <v-list-item v-for="(item, i) in resultados" :key="i" class="border-b">
         <v-list-item-content>
           <v-list-item-title class="font-weight-bold">
             {{ item.nombre }}
@@ -44,7 +40,7 @@ onMounted(async () => {
   if (!query.value) return
 
   try {
-    const res = await fetch(`http://localhost:3001/buscar?q=${encodeURIComponent(query.value)}`)
+    const res = await fetch(`http://localhost:3002/buscar?q=${encodeURIComponent(query.value)}`)
     resultados.value = await res.json()
   } catch (err) {
     console.error('Error al buscar:', err)

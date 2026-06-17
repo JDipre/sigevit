@@ -44,6 +44,14 @@ const myCustomLightTheme = {
 
 // ✅ Export único
 export default createVuetify({
+  defaults: {
+    VBtn: {
+      variant: "flat"
+    },
+    vTextField: {
+      density: "compact"
+    }
+  },
   theme: {
     defaultTheme: 'myCustomLightTheme',
     themes: {
@@ -67,7 +75,7 @@ export default createVuetify({
 // #F2B705
 
 // //error
-// #ff595e 
+// #ff595e
 
 // //info
 // #7CC2E6

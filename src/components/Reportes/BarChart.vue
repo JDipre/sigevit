@@ -1,5 +1,5 @@
 <template>
-  <Bar :data="chartData" :options="chartOptions" />
+  <Bar height="500" :data="chartData" :options="chartOptions" />
 </template>
 
 <script setup>
@@ -24,7 +24,11 @@ const chartOptions = {
   responsive: true,
   maintainAspectRatio: false,
   scales: {
+    x: {
+      stacked: true,
+    },
     y: {
+      stacked: true,
       beginAtZero: true,
       ticks: {
         stepSize: 5

@@ -1,64 +1,235 @@
 <template>
-  <v-container fluid>
-    <v-row>
-      <v-col cols="12" md="8">
-        <h2 class="text-h5 font-weight-bold mb-4">Casos activos</h2>
-        <v-card class="pa-4">
-          <!-- Aquí iría el gráfico de barras -->
-          <div class="text-caption text-right">Filtrar por <strong>Provincia</strong></div>
-          <v-skeleton-loader type="image" height="250px"></v-skeleton-loader>
+  <!-- Métricas clave -->
+  <v-row class="mb-4" dense>
+    <!-- <v-col cols="12" md="3" v-for="(valor, etiqueta) in metricas" :key="etiqueta">
+        <v-card class="pa-4 text-center">
+          <h3 class="text-h4 font-weight-bold" :class="etiqueta === 'Cierre Satisfactorio' ? 'amber--text' : ''">{{ valor }}</h3>
+          <p>{{ etiqueta }}</p>
         </v-card>
       </v-col>
-      <v-col cols="12" md="4">
-        <h2 class="text-h5 font-weight-bold mb-4">Resumen de Casos</h2>
-        <v-card class="pa-4 mb-4" color="#E0F7FA">
-          <div class="text-h4 font-weight-bold">459</div>
-          <div class="text-caption">Casos cerrados<br><small class="text-success">10% más que el año pasado</small></div>
-        </v-card>
-        <v-card class="pa-4 mb-4" color="#FFE0B2">
-          <div class="text-h4 font-weight-bold">15</div>
-          <div class="text-caption">Casos Críticos<br><small class="text-error">10% menos que el año pasado</small></div>
-        </v-card>
-        <v-card class="pa-4" color="#212121" dark>
-          <div class="text-h4 font-weight-bold">6.5%</div>
-          <div class="text-caption">Total Ratings<br><small class="text-info">Hasta 7% más que el año pasado</small></div>
-        </v-card>
-      </v-col>
-    </v-row>
+       -->
 
-    <v-row class="mt-6">
-      <v-col cols="12" md="6">
-        <h2 class="text-h5 font-weight-bold mb-4">Víctimas registradas</h2>
-        <v-card class="pa-4">
-          <!-- íconos representando personas -->
-          <div class="d-flex align-center">
-            <v-icon v-for="n in 7" :key="n" color="blue-grey lighten-1">mdi-account</v-icon>
-            <v-icon v-for="n in 3" :key="'m' + n" color="orange">mdi-account</v-icon>
+    <v-col cols="12" md="3">
+      <v-card class="pa-4 text-center">
+        <h3 class="text-h4 font-weight-bold">{{ cerrados }}</h3>
+        <p> Casos Cerrados</p>
+      </v-card>
+    </v-col>
+
+    <v-col cols="12" md="3">
+      <v-card class="pa-4 text-center">
+        <h3 class="text-h4 font-weight-bold">{{ satisfactorios }}</h3>
+        <p> Cierre Satisfactorio</p>
+      </v-card>
+    </v-col>
+
+    <v-col cols="12" md="3">
+      <v-card class="pa-4 text-center">
+        <h3 class="text-h4 font-weight-bold">{{ enprocesos }}</h3>
+        <p> En Proceso</p>
+      </v-card>
+    </v-col>
+
+    <v-col cols="12" md="3">
+      <v-card class="pa-4 text-center">
+        <h3 class="text-h4 font-weight-bold">{{ incompletos }}</h3>
+        <p> Cierre Incompleto</p>
+      </v-card>
+    </v-col>
+
+  </v-row>
+
+  <!-- Gráficas -->
+  <v-row dense>
+    <v-col cols="12" md="6">
+      <v-card class="mb-4" height="400">
+        <v-card-title>Casos por Nacionalidad</v-card-title>
+        <v-card-text>
+          <div>
+            <BarChart :chart-data="chartData" />
           </div>
-          <p class="mt-2 text-caption">Femeninas y Masculinos</p>
-        </v-card>
-      </v-col>
-      <v-col cols="12" md="6">
-        <v-card class="pa-4">
-          <div class="text-center">
-            <!-- Círculo con porcentaje -->
-            <v-progress-circular :value="70" size="100" width="10" color="primary">
-              70%
-            </v-progress-circular>
-            <div class="mt-2 text-caption">En promedio, 7 de cada 10 víctimas son <strong>Femeninas</strong></div>
+        </v-card-text>
+      </v-card>
+    </v-col>
+    <v-col cols="12" md="6">
+      <v-card class="mb-4" height="400">
+        <v-card-title>Distribución de Cierre</v-card-title>
+        <v-card-text>
+          <div>
+            <PieChart :chart-data="pieData"></PieChart>
           </div>
-        </v-card>
-      </v-col>
-    </v-row>
-  </v-container>
+        </v-card-text>
+      </v-card>
+    </v-col>
+  </v-row>
 </template>
 
 <script setup>
+import { ref, computed, onMounted, watch, reactive } from 'vue'
+import BarChart from '@/components/Reportes/BarChart.vue'
+import PieChart from '@/components/Reportes/Piechart.vue'
+import LineChart from '@/components/Reportes/LineChart.vue'
+import axios from 'axios'
+
+const filtros = ref({ fecha: '', nombre: '', ciudad: '', sexo: '', anio: '' })
+const casos = ref([])
+const cargando = ref(false)
+const filtroLabels = {
+  fecha: 'Fecha',
+  nombre: 'Nombre',
+  ciudad: 'Ciudad',
+  sexo: 'Sexo',
+  anio: 'Año'
+}
+
+const filtroItems = {
+  fecha: ['Enero', 'Febrero', 'Marzo'],
+  nombre: ['María', 'José', 'Ana'],
+  ciudad: ['Santo Domingo', 'Santiago', 'Puerto Plata'],
+  sexo: ['Femenino', 'Masculino'],
+  anio: ['2024', '2025']
+}
+
+const datosFiltrados = ref([
+  { nombre: 'María López', ciudad: 'Santo Domingo', sexo: 'Femenino', año: '2025', estado: 'Cerrado' },
+  { nombre: 'Juan Pérez', ciudad: 'Santiago', sexo: 'Masculino', año: '2025', estado: 'Proceso' }
+])
+
+const headers = [
+  { text: 'Nombre', value: 'nombre' },
+  { text: 'Ciudad', value: 'ciudad' },
+  { text: 'Sexo', value: 'sexo' },
+  { text: 'Año', value: 'año' },
+  { text: 'Estado', value: 'estado' }
+]
+
+const chartData = ref({
+  labels: [
+
+  ],
+  datasets: [
+    // {
+    //   label: 'Casos por Provincia',
+    //   backgroundColor: '#F2B705',
+    //   data: [25, 15, 5]
+    // }
+  ]
+})
+
+const pieData = ref({
+  labels: ['Satisfactorio', 'Incompleto', 'Proceso'],
+  datasets: [
+    {
+      label: 'Distribución de Cierre',
+      backgroundColor: ['#F2B705', '#8884d8', '#00BCD4'],
+      data: [0, 0, 0]
+    }
+  ]
+})
+
+const lineData = ref({
+  labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul'],
+  datasets: [
+    {
+      label: 'Casos Registrados',
+      backgroundColor: 'transparent',
+      borderColor: '#F2B705',
+      data: [5, 10, 20, 20, 25, 35, 28],
+      tension: 0.4,
+      fill: false
+    }
+  ]
+})
+
+const filtrarDatos = () => {
+  console.log('Filtrando...')
+}
+
+const exportarExcel = () => {
+  console.log('Exportar Excel')
+}
+
+const imprimir = () => {
+  window.print()
+}
+
+
+const cerrados = computed(() => {
+  return casos.value.filter(c => c.Estado === 'Cerrado').length
+})
+const satisfactorios = computed(() => {
+  return casos.value.filter(c => c.Estado === 'Completo').length
+})
+const enprocesos = computed(() => {
+  return casos.value.filter(c => c.Estado === 'Activo').length
+})
+const incompletos = computed(() => {
+  return casos.value.filter(c => c.Estado === 'Incompleto').length
+})
+
+const obtenerCasos = async () => {
+  cargando.value = true
+  try {
+    const { data } = await axios.get('http://localhost:3002/api/casos')
+    casos.value = data;
+  } finally {
+    cargando.value = false
+  }
+  // obtener lista única de provincias
+  const provincias = [...new Set(casos.value.map(c => c.nacionalidad))];
+
+  // inicializar contadores
+  const hombres = [];
+  const mujeres = [];
+
+  provincias.forEach(prov => {
+    const casosProv = casos.value.filter(c => c.nacionalidad === prov);
+    const countH = casosProv.filter(c => c.sexo === 'Masculino').length;
+    const countM = casosProv.filter(c => c.sexo != 'Masculino').length;
+
+    hombres.push(countH);
+    mujeres.push(countM);
+  });
+
+  chartData.value = {
+    datasets: [
+      {
+        label: 'Hombres',
+        backgroundColor: '#36A2EB',
+        data: hombres
+      },
+      {
+        label: 'Mujeres',
+        backgroundColor: '#FF6384',
+        data: mujeres
+      }
+    ],
+    labels: provincias
+  }
+
+
+  pieData.value = {
+    labels: ['Satisfactorio', 'Incompleto', 'Proceso'],
+    datasets: [
+      {
+        label: 'Distribución de Cierre',
+        backgroundColor: ['#F2B705', '#8884d8', '#00BCD4'],
+        data: [satisfactorios.value, incompletos.value, enprocesos.value]
+      }
+    ]
+  }
+}
+
+onMounted(obtenerCasos)
+
 </script>
 
 <style scoped>
-.text-caption {
-  font-size: 0.8rem;
-  line-height: 1.2;
+.content-wrapper {
+  padding-top: 24px;
+}
+
+.filtro-input {
+  max-width: 160px;
 }
 </style>
